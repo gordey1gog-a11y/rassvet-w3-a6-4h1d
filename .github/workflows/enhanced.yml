@@ -1,0 +1,50 @@
+name: Verify confirmed structures and derive native flow inputs
+on: workflow_dispatch
+permissions:
+  contents: read
+  actions: read
+jobs:
+  features:
+    strategy:
+      max-parallel: 2
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47022542987
+          github-token: ${{ github.token }}
+          pattern: context-*
+          path: inputs
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47036663331
+          github-token: ${{ github.token }}
+          pattern: fingerprints-*
+          path: fingerprints
+      - run: |
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/777gordey/rassvet-study/c595f7c3cbf8b5cf875acd87751bc24de99069ce/study_features.py -o study_features.py
+          test "$(git hash-object study_features.py)" = "5b543dae6369219635df18d3a716c40e5448f4a4"
+          python -m pip install pandas==2.2.3 numpy==1.26.4 numba==0.60.0 pyarrow==17.0.0 scipy==1.13.1
+          python -m pip check
+          python -m pip install requests
+          root=https://raw.githubusercontent.com/gordey1gog-a11y/rassvet-w3-a2-1m/39d314a9a1fd5d1c9a17fea7c27172a8c14dafe8
+          for f in market.py factors.py; do curl -fsSL --retry 3 "$root/$f" -o "$f"; done
+          test "$(git hash-object factors.py)" = "f9c615bb1b37d9ce409c74038686976d2d1b85a4"
+      - run: python raw_confirmation.py ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-enhanced-${{ matrix.shard }}
+          path: enhanced/
+
+
+
+
+
