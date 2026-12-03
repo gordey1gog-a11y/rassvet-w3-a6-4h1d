@@ -1,0 +1,28 @@
+﻿name: Historical bars
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        required: true
+        type: string
+jobs:
+  collect:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [0, 1]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pandas numpy pyarrow requests
+      - env:
+          SYMBOLS: ${{ inputs.symbols }}
+          SHARD: ${{ matrix.shard }}
+        run: python remote_job.py "$SHARD" "$SYMBOLS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hours-${{ matrix.shard }}
+          path: out/
+
