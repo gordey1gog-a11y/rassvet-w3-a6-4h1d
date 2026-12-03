@@ -1,0 +1,49 @@
+﻿name: Historical feature catalogue
+on:
+  workflow_dispatch:
+    inputs:
+      bars_run:
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  features:
+    strategy:
+      max-parallel: 2
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.bars_run }}
+          github-token: ${{ github.token }}
+          pattern: hours-*
+          path: hours
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47021246555
+          github-token: ${{ github.token }}
+          pattern: hours-*
+          path: hours/added
+      - run: |
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/777gordey/rassvet-study/c595f7c3cbf8b5cf875acd87751bc24de99069ce/study_features.py -o study_features.py
+          test "$(git hash-object study_features.py)" = "5b543dae6369219635df18d3a716c40e5448f4a4"
+          python -m pip install pandas==2.2.3 numpy==1.26.4 numba==0.60.0 pyarrow==17.0.0
+          python -m pip check
+          python -m pip show pyarrow
+      - run: python catalog_job.py ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: features-${{ matrix.shard }}
+          path: features/
+
+
