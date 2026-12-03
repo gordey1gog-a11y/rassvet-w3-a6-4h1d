@@ -1,0 +1,52 @@
+﻿name: Young transfer inputs
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        required: true
+        type: string
+jobs:
+  context:
+    strategy:
+      max-parallel: 2
+      fail-fast: false
+      matrix:
+        shard: [0,1]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47019029731
+          github-token: ${{ github.token }}
+          pattern: hours-*
+          path: hours
+      - run: |
+          python -m pip install pandas==2.2.3 numpy==1.26.4 pyarrow==17.0.0 scipy==1.13.1 numba==0.60.0 requests
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/777gordey/rassvet-study/c595f7c3cbf8b5cf875acd87751bc24de99069ce/study_features.py -o study_features.py
+          test "$(git hash-object study_features.py)" = "5b543dae6369219635df18d3a716c40e5448f4a4"
+          root=https://raw.githubusercontent.com/gordey1gog-a11y/rassvet-w3-a2-1m/39d314a9a1fd5d1c9a17fea7c27172a8c14dafe8
+          for file in market.py factors.py november.csv november_added.csv; do curl -fsSL --retry 3 "$root/$file" -o "$file"; done
+          test "$(git hash-object factors.py)" = "f9c615bb1b37d9ce409c74038686976d2d1b85a4"
+          test "$(git hash-object market.py)" = "ca420f3ac3e1e0283f45fa3750b65eecb0f99735"
+          test "$(git hash-object november.csv)" = "e5da3990d4671afd32ac6b173ba12990a19bf0d8"
+          test "$(git hash-object november_added.csv)" = "709e480bf6d82d503b7fee247338f05ca5ee35cc"
+      - env:
+          SYMBOLS: ${{ inputs.symbols }}
+          SHARD: ${{ matrix.shard }}
+        run: python young_retry.py "$SHARD" "$SYMBOLS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: context-${{ matrix.shard }}
+          path: |
+            context/
+            features/
+            young_hours/
+
+
+
+
